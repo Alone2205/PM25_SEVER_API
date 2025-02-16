@@ -1,0 +1,198 @@
+const express = require('express')
+const mysql = require('mysql2')
+const bcrypt = require('bcrypt')
+const xss = require('xss');
+const validator = require('validator');
+const app = express()
+const loginRateLimiter = require('./Rate_Limiter/LimitTime_Login');
+const GenerateTokens = require('./Jwt_Tokens/Tokens_Generator');
+const VerifyTokens = require('./Jwt_Tokens/Tokens_Verification');
+// app.set('trust proxy', true);
+
+require('dotenv').config();
+const cors = require('cors')
+
+const db = mysql.createConnection(
+  {
+    host: process.env.DATABASE_HOST,
+    user: process.env.DATABASE_USER,
+    password: process.env.DATABASE_PASS,
+    database: process.env.DATABASE_NAME,
+  }
+);
+
+db.connect();
+app.use(express.json());
+app.use(express.urlencoded({extended: true}));
+app.use(cors())
+
+const saltRounds = 14;
+
+//////////////////////////////////TEST API///////////////////////////////////////
+// //TEST ENCRYPT
+// app.post('/api/test/encrypt', async (req, res) => {
+//     const {password} = req.body;
+//     const NewPassword = await bcrypt.hash(password, saltRounds);
+//     res.send({ message: NewPassword ,status: true });
+// });
+
+// //TEST DECRYPT
+// app.post('/api/test/decrypt', async (req, res) => {
+//     const {password, hash} = req.body;
+//     const isCorrect = await bcrypt.compare(password, hash);
+//     if (isCorrect) {
+//         res.send({ message: "รหัสผ่านถูกต้อง",status: true });
+//     }else{
+//         res.send({ message: "รหัสผ่านไม่ถูกต้อง",status: false });
+//     }
+// });
+
+//////////////////////////////////Tokens API///////////////////////////////////////
+//Verify Tokens API
+app.post('/api/VerifyToken',VerifyTokens, function(req, res){
+    const isSuccess = req.employee_decoded;
+    if (isSuccess) {
+        res.send({
+            Employee_ID:req.employee_decoded.Employee_ID,
+            Employee_Username:req.employee_decoded.Employee_Username,
+            EmployeeType_ID:req.employee_decoded.EmployeeType_ID,
+            status: true
+        });
+    }else{
+        res.send({status: false});
+    }
+});
+
+//////////////////////////////////Login API///////////////////////////////////////
+//API Login
+app.post('/api/login', loginRateLimiter , async (req, res) => {
+    let { Employee_Username, Employee_Password } = req.body;
+  
+    if (!Employee_Username || !Employee_Password ||
+       typeof Employee_Username !== 'string' || typeof Employee_Password !== 'string') {
+      return res.send({ message: 'กรุณากรอกข้อมูลพารามิเตอร์ให้ถูกต้องตามที่กำหนด.', status: false });
+    }
+  
+    Employee_Username = xss(validator.escape(Employee_Username));
+    Employee_Password = xss(validator.escape(Employee_Password));
+  
+    const sql_check_username = "SELECT COUNT(*) AS count FROM employee WHERE Employee_Username = ? AND Employee_IsActive = 1";
+    db.query(sql_check_username, [Employee_Username], async (err, result) => {
+    if (err) { return res.status(500).send({ message: 'เกิดข้อผิดพลาดในเซิร์ฟเวอร์', status: false });}
+  
+      if (result[0].count > 0) {
+        const sql_get_password = "SELECT Employee_Password FROM employee WHERE Employee_Username = ? AND Employee_IsActive = 1";
+        db.query(sql_get_password, [Employee_Username], async (err, result) => {
+          if (err) { return res.status(500).send({ message: 'เกิดข้อผิดพลาดในเซิร์ฟเวอร์', status: false });}
+          
+          const isCorrect = await bcrypt.compare(Employee_Password, result[0].Employee_Password);
+          if (isCorrect) {
+            const sql = "SELECT * FROM employee WHERE Employee_Username = ? AND Employee_IsActive = 1";
+            db.query(sql, [Employee_Username], async (err, result) => {
+              if (err) { return res.status(500).send({ message: 'เกิดข้อผิดพลาดในเซิร์ฟเวอร์', status: false });}
+              const results = result[0];
+
+              const sql_insert_timestamp = "INSERT INTO employeetimestamp (Employee_ID)VALUES(?)";
+              db.query(sql_insert_timestamp, [results.Employee_ID], async (err, result) => {
+                if (err) { return res.status(500).send({ message: 'ไม่สามาารบันทึกเวลาได้', status: false });}
+                const employee = {};
+                const Tokens = GenerateTokens(results.Employee_ID, results.Employee_Username, results.EmployeeType_ID);
+                employee['token'] = Tokens;
+                employee['message'] = "รหัสผ่านถูกต้อง"
+                employee['status'] = true
+                res.send(employee);
+              });
+            });
+          } else {
+            res.send({ message: "รหัสผ่านถูกต้อง",status: false });
+          }
+        });
+      } else {
+        res.send({ message: "ไม่พบบัญชีผู้ใช้นี้",status: false });
+      }
+    });
+  });
+
+//API Add Admin
+app.post('/api/admin-add' ,VerifyTokens , async (req, res) => {
+    let { Employee_ID, Employee_Username, Employee_Email, Employee_Password, 
+        Employee_FirstName, Employee_LastName, Employee_Phone, EmployeeType_ID } = req.body;
+  
+    if (!Employee_ID || !Employee_Username || !Employee_Email || !Employee_Password ||
+      !Employee_FirstName || !Employee_LastName || !Employee_Phone || !EmployeeType_ID ||
+      typeof Employee_ID !== "string" || typeof Employee_Username !== "string" || typeof Employee_Email !== "string"
+    || typeof Employee_Password !== "string" || typeof Employee_FirstName !== "string" || typeof Employee_LastName !== "string"
+    || typeof Employee_Phone !== "string" || typeof EmployeeType_ID !== "string" ) {
+      return res.send({ message: 'จำเป็นต้องมีข้อมูล', status: false });
+    }
+  
+    if(req.employee_decoded.EmployeeType_ID != 2){
+      return res.send({ message: 'คุณไม่สิทธ์ทำรายการนี้', status: false });
+    }
+    
+    Employee_ID = xss(validator.escape(Employee_ID))
+    Employee_Username = xss(validator.escape(Employee_Username))
+    Employee_Email = xss(validator.normalizeEmail(Employee_Email))
+    Employee_Password = xss(validator.escape(Employee_Password))
+    Employee_FirstName = xss(validator.escape(Employee_FirstName))
+    Employee_LastName = xss(validator.escape(Employee_LastName))
+    Employee_Phone = xss(validator.escape(Employee_Phone))
+    EmployeeType_ID = xss(validator.escape(EmployeeType_ID))
+  
+    const sql_check_username = "SELECT COUNT(*) AS count FROM employee WHERE Employee_ID = ?"+
+    " OR Employee_Username = ? OR Employee_Email = ?";
+    
+    db.query(sql_check_username, [Employee_ID, Employee_Username, Employee_Email], async (err, result) => {
+      if (err) { return res.status(500).send({ message: 'เกิดข้อผิดพลาดในเซิร์ฟเวอร์', status: false });}
+  
+      if (result[0].count > 0) { 
+        return res.send({ message: "มีชื่อผู้ใช้นี้อยู่ในระบบอยู่แล้ว", status: false });
+    } else {
+        const NewPassword = await bcrypt.hash(Employee_Password, saltRounds);
+        const sql = "INSERT INTO employee (Employee_ID, Employee_Username, Employee_Email,"+
+        " Employee_Password, Employee_FirstName, Employee_LastName, Employee_Phone, EmployeeType_ID)"+
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+        db.query(sql, [Employee_ID, Employee_Username, Employee_Email, NewPassword, Employee_FirstName,
+          Employee_LastName, Employee_Phone, EmployeeType_ID], (err) => {
+          if (err) { return res.status(500).send({ message: 'เกิดข้อผิดพลาดในเซิร์ฟเวอร์', status: false });}
+          res.send({ message: "ลงทะเบียนสำเร็จเรียบร้อยแล้ว", status: true });
+        });
+      }
+    });
+  });
+
+//////////////////////////////////GET API///////////////////////////////////////
+//API GET EMPLOYEE DATA
+app.get('/api/get-employee/:id', VerifyTokens, async (req, res) => {
+  const { id } = req.params;
+  if (!id || typeof id !== 'string') {
+    return res.status(404).send({ message: "ต้องมี ID", status: false });
+  }
+ 
+  if (req.employee_decoded.Employee_ID != id) {
+    return res.status(404).send({ message: 'คุณไม่มีสิทธิ์ทำรายการนี้', status: false });
+  }
+ 
+  const sql = `SELECT e.Employee_ID, e.Employee_Username, e.Employee_Email, 
+  e.Employee_FirstName, e.Employee_LastName, e.Employee_Phone, e.Employee_RegisDate, et.EmployeeType_Name 
+  FROM (employee e INNER JOIN employeetype et ON e.EmployeeType_ID = et.EmployeeType_ID) WHERE e.Employee_ID = ?`
+  db.query(sql, [id], (err, results) => {
+    if (err) {
+      return res.status(500).send({ message: 'เกิดข้อผิดพลาดในเซิร์ฟเวอร์', status: false });
+    }
+    if (results.length > 0) {
+      const EmployeeData = results[0];
+      EmployeeData['message'] = "ทำรายการสำเร็จ";
+      EmployeeData['status'] = true;
+      res.send(EmployeeData);
+    } else {
+      res.status(404).send({ message: "ไม่พบผู้ใช้", status: false });
+    }
+  });
+});
+
+/////////////////////////////////////////////////////////////////////////
+
+app.listen(process.env.SERVER_PORT, ()=> {
+    console.log(`Example app listening on port ${process.env.SERVER_PORT}`)
+});

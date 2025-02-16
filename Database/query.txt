@@ -1,0 +1,35 @@
+CREATE DATABASE pm2 COLLATE utf8_general_ci;
+USE pm2;
+
+SELECT * FROM Employee;
+SELECT * FROM EmployeeType;
+SELECT * FROM EmployeeTimestamp;
+
+CREATE TABLE EmployeeType(
+	EmployeeType_ID TINYINT NOT NULL AUTO_INCREMENT UNIQUE PRIMARY KEY,
+    EmployeeType_Name VARCHAR(127) UNIQUE
+);
+
+CREATE TABLE Employee(
+	Employee_ID VARCHAR(63) NOT NULL UNIQUE PRIMARY KEY,
+    Employee_Username VARCHAR(127) UNIQUE,
+    Employee_Email VARCHAR(127) UNIQUE,
+    Employee_Password VARCHAR(63),
+    Employee_FirstName VARCHAR(127),
+    Employee_LastName VARCHAR(127),
+    Employee_Phone VARCHAR(15),
+    Employee_RegisDate DATETIME DEFAULT CURRENT_TIMESTAMP,
+    Employee_IsActive BOOLEAN DEFAULT TRUE,
+    EmployeeType_ID TINYINT NOT NULL DEFAULT 1,
+    FOREIGN KEY (EmployeeType_ID) REFERENCES EmployeeType(EmployeeType_ID)
+);
+
+CREATE TABLE EmployeeTimestamp(
+	EmployeeTimestamp_ID TINYINT NOT NULL AUTO_INCREMENT UNIQUE PRIMARY KEY,
+    EmployeeTimestamp_RegisDate DATETIME DEFAULT CURRENT_TIMESTAMP,
+    Employee_ID VARCHAR(63) NOT NULL,
+    FOREIGN KEY (Employee_ID) REFERENCES Employee(Employee_ID)
+);
+
+INSERT INTO EmployeeType (EmployeeType_Name)
+VALUES('EMPLOYEE'),('ADMIN');
