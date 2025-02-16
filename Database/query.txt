@@ -33,3 +33,7 @@ CREATE TABLE EmployeeTimestamp(
 
 INSERT INTO EmployeeType (EmployeeType_Name)
 VALUES('EMPLOYEE'),('ADMIN');
+
+INSERT INTO Employee 
+(Employee_ID,Employee_Username,Employee_Email,Employee_Password,Employee_FirstName,Employee_LastName,Employee_Phone,EmployeeType_ID)VALUES
+('E001','admin','suttipong.poo@rmtto.ac.th','$2b$14$CbLqltXPzULHPg3A9JPI6evFrBefm6y6LIKHc/qqDJcRR6OmOrnvS','Suttipong','Poonsawat','0639700800','2');
