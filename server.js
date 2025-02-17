@@ -153,16 +153,21 @@ app.post('/api/admin-add' ,VerifyTokens , async (req, res) => {
         " Employee_Password, Employee_FirstName, Employee_LastName, Employee_Phone, EmployeeType_ID)"+
         " VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
         db.query(sql, [Employee_ID, Employee_Username, Employee_Email, NewPassword, Employee_FirstName,
-          Employee_LastName, Employee_Phone, EmployeeType_ID], (err) => {
+          Employee_LastName, Employee_Phone, EmployeeType_ID], (err, result) => {
           if (err) { return res.status(500).send({ message: 'เกิดข้อผิดพลาดในเซิร์ฟเวอร์', status: false });}
-          res.send({ message: "ลงทะเบียนสำเร็จเรียบร้อยแล้ว", status: true });
+
+          if (result.affectedRows === 0){
+            return res.send({ message: "ไม่สามารถลงทะเบียนได้", status: false });
+          }else{
+            res.send({ message: "ลงทะเบียนสำเร็จเรียบร้อยแล้ว", status: true });
+          }
         });
       }
     });
   });
 
 //////////////////////////////////GET API///////////////////////////////////////
-//API GET EMPLOYEE DATA
+//API GET EMPLOYEE DATA BY ID
 app.get('/api/get-employee/:id', VerifyTokens, async (req, res) => {
   const { id } = req.params;
   if (!id || typeof id !== 'string') {
@@ -185,6 +190,58 @@ app.get('/api/get-employee/:id', VerifyTokens, async (req, res) => {
       EmployeeData['message'] = "ทำรายการสำเร็จ";
       EmployeeData['status'] = true;
       res.send(EmployeeData);
+    } else {
+      res.status(404).send({ message: "ไม่พบผู้ใช้", status: false });
+    }
+  });
+});
+
+//API GET TIMESTAMP DATA BY EMPLOYEE ID
+app.get('/api/get-timestamp-employee/:id', VerifyTokens, async (req, res) => {
+  const { id } = req.params;
+  if (!id || typeof id !== 'string') {
+    return res.status(404).send({ message: "ต้องมี ID", status: false });
+  }
+ 
+  if(req.employee_decoded.EmployeeType_ID != 2){
+    return res.send({ message: 'คุณไม่สิทธ์ทำรายการนี้', status: false });
+  }
+ 
+  const sql = `SELECT etm.EmployeeTimestamp_ID,e.Employee_ID,e.Employee_Username,
+  e.Employee_FirstName,e.Employee_LastName,etm.EmployeeTimestamp_RegisDate,et.EmployeeType_Name 
+  FROM ((employee e INNER JOIN employeetimestamp etm ON e.Employee_ID = etm.Employee_ID)
+  INNER JOIN employeetype et ON e.EmployeeType_ID = et.EmployeeType_ID)WHERE e.Employee_ID = ?
+  ORDER BY etm.EmployeeTimestamp_RegisDate DESC`
+  db.query(sql, [id], (err, results) => {
+    if (err) {
+      return res.status(500).send({ message: 'เกิดข้อผิดพลาดในเซิร์ฟเวอร์', status: false });
+    }
+    if (results.length > 0) {
+      const TimeStampData = results;
+      res.send(TimeStampData);
+    } else {
+      res.status(404).send({ message: "ไม่พบผู้ใช้", status: false });
+    }
+  });
+});
+
+//API GET ALL TIMESTAMP DATA
+app.get('/api/get-timestamp-employee', VerifyTokens, async (req, res) => {
+  if(req.employee_decoded.EmployeeType_ID != 2){
+    return res.send({ message: 'คุณไม่สิทธ์ทำรายการนี้', status: false });
+  }
+ 
+  const sql = `SELECT etm.EmployeeTimestamp_ID,e.Employee_ID,e.Employee_Username,e.Employee_FirstName,
+  e.Employee_LastName,etm.EmployeeTimestamp_RegisDate,et.EmployeeType_Name FROM ((employee e INNER JOIN 
+  employeetimestamp etm ON e.Employee_ID = etm.Employee_ID)INNER JOIN employeetype et ON e.EmployeeType_ID = 
+  et.EmployeeType_ID)ORDER BY etm.EmployeeTimestamp_RegisDate DESC`
+  db.query(sql, (err, results) => {
+    if (err) {
+      return res.status(500).send({ message: 'เกิดข้อผิดพลาดในเซิร์ฟเวอร์', status: false });
+    }
+    if (results.length > 0) {
+      const TimeStampData = results;
+      res.send(TimeStampData);
     } else {
       res.status(404).send({ message: "ไม่พบผู้ใช้", status: false });
     }
