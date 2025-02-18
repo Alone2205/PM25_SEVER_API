@@ -104,7 +104,7 @@ app.post('/api/login', loginRateLimiter , async (req, res) => {
               });
             });
           } else {
-            res.send({ message: "รหัสผ่านถูกต้อง",status: false });
+            res.send({ message: "รหัสผ่านไม่ถูกต้อง",status: false });
           }
         });
       } else {
