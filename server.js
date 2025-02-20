@@ -70,7 +70,7 @@ app.post('/api/login', loginRateLimiter , async (req, res) => {
   
     if (!Employee_Username || !Employee_Password ||
        typeof Employee_Username !== 'string' || typeof Employee_Password !== 'string') {
-      return res.send({ message: 'กรุณากรอกข้อมูลพารามิเตอร์ให้ถูกต้องตามที่กำหนด.', status: false });
+      return res.send({ message: 'Please fill in the correct parameters as required.', status: false });
     }
   
     Employee_Username = xss(validator.escape(Employee_Username));
@@ -78,37 +78,37 @@ app.post('/api/login', loginRateLimiter , async (req, res) => {
   
     const sql_check_username = "SELECT COUNT(*) AS count FROM employee WHERE Employee_Username = ? AND Employee_IsActive = 1";
     db.query(sql_check_username, [Employee_Username], async (err, result) => {
-    if (err) { return res.status(500).send({ message: 'เกิดข้อผิดพลาดในเซิร์ฟเวอร์', status: false });}
+    if (err) { return res.status(500).send({ message: 'An error occurred on the server.', status: false });}
   
       if (result[0].count > 0) {
         const sql_get_password = "SELECT Employee_Password FROM employee WHERE Employee_Username = ? AND Employee_IsActive = 1";
         db.query(sql_get_password, [Employee_Username], async (err, result) => {
-          if (err) { return res.status(500).send({ message: 'เกิดข้อผิดพลาดในเซิร์ฟเวอร์', status: false });}
+          if (err) { return res.status(500).send({ message: 'An error occurred on the server.', status: false });}
           
           const isCorrect = await bcrypt.compare(Employee_Password, result[0].Employee_Password);
           if (isCorrect) {
             const sql = "SELECT * FROM employee WHERE Employee_Username = ? AND Employee_IsActive = 1";
             db.query(sql, [Employee_Username], async (err, result) => {
-              if (err) { return res.status(500).send({ message: 'เกิดข้อผิดพลาดในเซิร์ฟเวอร์', status: false });}
+              if (err) { return res.status(500).send({ message: 'An error occurred on the server.', status: false });}
               const results = result[0];
 
               const sql_insert_timestamp = "INSERT INTO employeetimestamp (Employee_ID)VALUES(?)";
               db.query(sql_insert_timestamp, [results.Employee_ID], async (err, result) => {
-                if (err) { return res.status(500).send({ message: 'ไม่สามาารบันทึกเวลาได้', status: false });}
+                if (err) { return res.status(500).send({ message: 'Unable to record time', status: false });}
                 const employee = {};
                 const Tokens = GenerateTokens(results.Employee_ID, results.Employee_Username, results.EmployeeType_ID);
                 employee['token'] = Tokens;
-                employee['message'] = "รหัสผ่านถูกต้อง"
+                employee['message'] = "The password is correct."
                 employee['status'] = true
                 res.send(employee);
               });
             });
           } else {
-            res.send({ message: "รหัสผ่านไม่ถูกต้อง",status: false });
+            res.send({ message: "The password is incorrect.",status: false });
           }
         });
       } else {
-        res.send({ message: "ไม่พบบัญชีผู้ใช้นี้",status: false });
+        res.send({ message: "The password is incorrect.",status: false });
       }
     });
   });
@@ -123,11 +123,11 @@ app.post('/api/admin-add' ,VerifyTokens , async (req, res) => {
       typeof Employee_ID !== "string" || typeof Employee_Username !== "string" || typeof Employee_Email !== "string"
     || typeof Employee_Password !== "string" || typeof Employee_FirstName !== "string" || typeof Employee_LastName !== "string"
     || typeof Employee_Phone !== "string" || typeof EmployeeType_ID !== "string" ) {
-      return res.send({ message: 'จำเป็นต้องมีข้อมูล', status: false });
+      return res.send({ message: 'Information is required.', status: false });
     }
   
     if(req.employee_decoded.EmployeeType_ID != 2){
-      return res.send({ message: 'คุณไม่สิทธ์ทำรายการนี้', status: false });
+      return res.send({ message: 'You do not have permission to do this item.', status: false });
     }
     
     Employee_ID = xss(validator.escape(Employee_ID))
@@ -143,10 +143,10 @@ app.post('/api/admin-add' ,VerifyTokens , async (req, res) => {
     " OR Employee_Username = ? OR Employee_Email = ?";
     
     db.query(sql_check_username, [Employee_ID, Employee_Username, Employee_Email], async (err, result) => {
-      if (err) { return res.status(500).send({ message: 'เกิดข้อผิดพลาดในเซิร์ฟเวอร์', status: false });}
+      if (err) { return res.status(500).send({ message: 'An error occurred on the server.', status: false });}
   
       if (result[0].count > 0) { 
-        return res.send({ message: "มีชื่อผู้ใช้นี้อยู่ในระบบอยู่แล้ว", status: false });
+        return res.send({ message: "This username is already in the system.", status: false });
     } else {
         const NewPassword = await bcrypt.hash(Employee_Password, saltRounds);
         const sql = "INSERT INTO employee (Employee_ID, Employee_Username, Employee_Email,"+
@@ -154,12 +154,12 @@ app.post('/api/admin-add' ,VerifyTokens , async (req, res) => {
         " VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
         db.query(sql, [Employee_ID, Employee_Username, Employee_Email, NewPassword, Employee_FirstName,
           Employee_LastName, Employee_Phone, EmployeeType_ID], (err, result) => {
-          if (err) { return res.status(500).send({ message: 'เกิดข้อผิดพลาดในเซิร์ฟเวอร์', status: false });}
+          if (err) { return res.status(500).send({ message: 'An error occurred on the server.', status: false });}
 
           if (result.affectedRows === 0){
-            return res.send({ message: "ไม่สามารถลงทะเบียนได้", status: false });
+            return res.send({ message: "Unable to register.", status: false });
           }else{
-            res.send({ message: "ลงทะเบียนสำเร็จเรียบร้อยแล้ว", status: true });
+            res.send({ message: "Registration has been completed successfully.", status: true });
           }
         });
       }
@@ -171,11 +171,11 @@ app.post('/api/admin-add' ,VerifyTokens , async (req, res) => {
 app.get('/api/get-employee/:id', VerifyTokens, async (req, res) => {
   const { id } = req.params;
   if (!id || typeof id !== 'string') {
-    return res.status(404).send({ message: "ต้องมี ID", status: false });
+    return res.status(404).send({ message: "Must have ID", status: false });
   }
  
   if (req.employee_decoded.Employee_ID != id) {
-    return res.status(404).send({ message: 'คุณไม่มีสิทธิ์ทำรายการนี้', status: false });
+    return res.status(404).send({ message: 'You do not have permission to do this item.', status: false });
   }
  
   const sql = `SELECT e.Employee_ID, e.Employee_Username, e.Employee_Email, 
@@ -183,15 +183,37 @@ app.get('/api/get-employee/:id', VerifyTokens, async (req, res) => {
   FROM (employee e INNER JOIN employeetype et ON e.EmployeeType_ID = et.EmployeeType_ID) WHERE e.Employee_ID = ?`
   db.query(sql, [id], (err, results) => {
     if (err) {
-      return res.status(500).send({ message: 'เกิดข้อผิดพลาดในเซิร์ฟเวอร์', status: false });
+      return res.status(500).send({ message: 'An error occurred on the server.', status: false });
     }
     if (results.length > 0) {
       const EmployeeData = results[0];
-      EmployeeData['message'] = "ทำรายการสำเร็จ";
+      EmployeeData['message'] = "The transaction was completed successfully.";
       EmployeeData['status'] = true;
       res.send(EmployeeData);
     } else {
-      res.status(404).send({ message: "ไม่พบผู้ใช้", status: false });
+      res.status(404).send({ message: "User not found.", status: false });
+    }
+  });
+});
+
+//API GET EMPLOYEE DATA BY ADMIN
+app.get('/api/admin/get-employee', VerifyTokens, async (req, res) => {
+  if(req.employee_decoded.EmployeeType_ID != 2){
+    return res.send({ message: 'You do not have permission to do this item.', status: false });
+  }
+ 
+  const sql = `SELECT e.Employee_ID, e.Employee_Username, e.Employee_Email, 
+  e.Employee_FirstName, e.Employee_LastName, e.Employee_Phone, e.Employee_RegisDate, et.EmployeeType_Name 
+  FROM (employee e INNER JOIN employeetype et ON e.EmployeeType_ID = et.EmployeeType_ID)`
+  db.query(sql, (err, results) => {
+    if (err) {
+      return res.status(500).send({ message: 'An error occurred on the server.', status: false });
+    }
+    if (results.length > 0) {
+      const EmployeeData = results;
+      res.send(EmployeeData);
+    } else {
+      res.status(404).send({ message: "User not found.", status: false });
     }
   });
 });
@@ -200,11 +222,11 @@ app.get('/api/get-employee/:id', VerifyTokens, async (req, res) => {
 app.get('/api/get-timestamp-employee/:id', VerifyTokens, async (req, res) => {
   const { id } = req.params;
   if (!id || typeof id !== 'string') {
-    return res.status(404).send({ message: "ต้องมี ID", status: false });
+    return res.status(404).send({ message: "Must have ID.", status: false });
   }
  
   if(req.employee_decoded.EmployeeType_ID != 2){
-    return res.send({ message: 'คุณไม่สิทธ์ทำรายการนี้', status: false });
+    return res.send({ message: 'You do not have permission to do this item.', status: false });
   }
  
   const sql = `SELECT etm.EmployeeTimestamp_ID,e.Employee_ID,e.Employee_Username,
@@ -214,13 +236,13 @@ app.get('/api/get-timestamp-employee/:id', VerifyTokens, async (req, res) => {
   ORDER BY etm.EmployeeTimestamp_RegisDate DESC`
   db.query(sql, [id], (err, results) => {
     if (err) {
-      return res.status(500).send({ message: 'เกิดข้อผิดพลาดในเซิร์ฟเวอร์', status: false });
+      return res.status(500).send({ message: 'An error occurred on the server.', status: false });
     }
     if (results.length > 0) {
       const TimeStampData = results;
       res.send(TimeStampData);
     } else {
-      res.status(404).send({ message: "ไม่พบผู้ใช้", status: false });
+      res.status(404).send({ message: "User not found", status: false });
     }
   });
 });
@@ -228,7 +250,7 @@ app.get('/api/get-timestamp-employee/:id', VerifyTokens, async (req, res) => {
 //API GET ALL TIMESTAMP DATA
 app.get('/api/get-timestamp-employee', VerifyTokens, async (req, res) => {
   if(req.employee_decoded.EmployeeType_ID != 2){
-    return res.send({ message: 'คุณไม่สิทธ์ทำรายการนี้', status: false });
+    return res.send({ message: 'You do not have permission to do this item.', status: false });
   }
  
   const sql = `SELECT etm.EmployeeTimestamp_ID,e.Employee_ID,e.Employee_Username,e.Employee_FirstName,
@@ -237,13 +259,13 @@ app.get('/api/get-timestamp-employee', VerifyTokens, async (req, res) => {
   et.EmployeeType_ID)ORDER BY etm.EmployeeTimestamp_RegisDate DESC`
   db.query(sql, (err, results) => {
     if (err) {
-      return res.status(500).send({ message: 'เกิดข้อผิดพลาดในเซิร์ฟเวอร์', status: false });
+      return res.status(500).send({ message: 'An error occurred on the server.', status: false });
     }
     if (results.length > 0) {
       const TimeStampData = results;
       res.send(TimeStampData);
     } else {
-      res.status(404).send({ message: "ไม่พบผู้ใช้", status: false });
+      res.status(404).send({ message: "User not found", status: false });
     }
   });
 });
