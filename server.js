@@ -166,6 +166,63 @@ app.post('/api/admin-add' ,VerifyTokens , async (req, res) => {
     });
   });
 
+//////////////////////////////////UPDATE API///////////////////////////////////////
+//API UPDATE EMPLOYEE BY ID
+app.put('/api/update-employee/:id', VerifyTokens ,async (req, res) => {
+  const { id } = req.params;
+  let { Employee_Email, Employee_FirstName, Employee_LastName, Employee_Phone, EmployeeType_ID} = req.body;
+ 
+  if(!id || typeof id !== 'string'){
+    return res.send({ message: "Must have ID", status: false });
+  }
+
+  if(!Employee_Email || !Employee_FirstName || !Employee_LastName || !Employee_Phone || !EmployeeType_ID ||
+    typeof Employee_Email !== "string" || typeof Employee_FirstName !== "string" ||typeof Employee_LastName !== "string" ){
+    return res.send({ message: "Information is required.", status: false });
+  }
+
+  if (Employee_Phone !== undefined && typeof Employee_Phone === "number") {
+    Employee_Phone = Employee_Phone.toString();
+  }
+
+  if (EmployeeType_ID !== undefined && typeof EmployeeType_ID === "number") {
+    EmployeeType_ID = EmployeeType_ID.toString();
+  }
+
+  Employee_Email = xss(validator.escape(Employee_Email))
+  Employee_FirstName = xss(validator.escape(Employee_FirstName))
+  Employee_LastName = xss(validator.escape(Employee_LastName))
+  Employee_Phone = Employee_Phone ? xss(validator.escape(Employee_Phone)) : Employee_Phone;
+  EmployeeType_ID = EmployeeType_ID ? xss(validator.escape(EmployeeType_ID)) : EmployeeType_ID;
+
+  if(req.employee_decoded.EmployeeType_ID != 2){
+    return res.send({ message: 'You do not have permission to do this item.', status: false });
+  }
+ 
+  const sql_check_id = "SELECT COUNT(*) AS count FROM employee WHERE Employee_ID = ?";
+  db.query(sql_check_id, [id], async (err, result) => {
+    if (err) { return res.status(500).send({ message: 'An error occurred on the server.', status: false });}
+ 
+    if (result[0].count > 0) {
+      const sql = `UPDATE employee SET Employee_Email = ?, Employee_FirstName = ?, 
+      Employee_LastName = ?, Employee_Phone = ?, EmployeeType_ID = ? WHERE Employee_ID = ?`
+      
+      db.query(sql, [Employee_Email, Employee_FirstName ,Employee_LastName,
+      Employee_Phone ,EmployeeType_ID ,id], async (err, result) => {
+        if (err) { return res.status(500).send({ message: 'An error occurred on the server.', status: false });}
+ 
+        if(result.affectedRows > 0){
+          res.send({ message: "Update successfully.",status: true });
+        }else{
+          res.send({ message: "Update failed.",status: false });
+        }
+      });
+    }else{
+      res.send({ message: "User not found.",status: false });
+    }
+  });
+});
+
 //////////////////////////////////GET API///////////////////////////////////////
 //API GET EMPLOYEE DATA BY ID
 app.get('/api/get-employee/:id', VerifyTokens, async (req, res) => {
