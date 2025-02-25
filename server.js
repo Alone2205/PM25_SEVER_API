@@ -304,6 +304,48 @@ app.get('/api/get-timestamp-employee/:id', VerifyTokens, async (req, res) => {
   });
 });
 
+//API GET TOP Employee ID Top 1
+app.get('/api/get-top-employee-1', VerifyTokens, async (req, res) => {
+  if(req.employee_decoded.EmployeeType_ID != 2){
+    return res.send({ message: 'You do not have permission to do this item.', status: false });
+  }
+ 
+  const sql = `SELECT Employee_ID FROM employee ORDER BY Employee_ID DESC LIMIT 1`
+  db.query(sql, (err, results) => {
+    if (err) {
+      return res.status(500).send({ message: 'An error occurred on the server.', status: false });
+    }
+    if (results.length > 0) {
+      const EmployeeIdData = results[0];
+      EmployeeIdData['message'] = "Successfully.";
+      EmployeeIdData['status'] = true;
+      res.send(EmployeeIdData);
+    } else {
+      res.status(404).send({ message: "Data not found.", status: false });
+    }
+  });
+});
+
+//API GET EmployeeType 
+app.get('/api/get-employeetype', VerifyTokens, async (req, res) => {
+  if(req.employee_decoded.EmployeeType_ID != 2){
+    return res.send({ message: 'You do not have permission to do this item.', status: false });
+  }
+ 
+  const sql = `SELECT * FROM employeetype ORDER BY EmployeeType_ID ASC`
+  db.query(sql, (err, results) => {
+    if (err) {
+      return res.status(500).send({ message: 'An error occurred on the server.', status: false });
+    }
+    if (results.length > 0) {
+      const EmployeeTypeData = results;
+      res.send(EmployeeTypeData);
+    } else {
+      res.status(404).send({ message: "User not found", status: false });
+    }
+  });
+});
+
 //API GET ALL TIMESTAMP DATA
 app.get('/api/get-timestamp-employee', VerifyTokens, async (req, res) => {
   if(req.employee_decoded.EmployeeType_ID != 2){
