@@ -1,6 +1,8 @@
 CREATE DATABASE pm2 COLLATE utf8_general_ci;
 USE pm2;
 
+-- Web React DATABASE
+
 SELECT * FROM Employee;
 SELECT * FROM EmployeeType;
 SELECT * FROM EmployeeTimestamp;
@@ -37,3 +39,141 @@ VALUES('EMPLOYEE'),('ADMIN');
 INSERT INTO Employee 
 (Employee_ID,Employee_Username,Employee_Email,Employee_Password,Employee_FirstName,Employee_LastName,Employee_Phone,EmployeeType_ID)VALUES
 ('E001','admin','suttipong.poo@rmtto.ac.th','$2b$14$CbLqltXPzULHPg3A9JPI6evFrBefm6y6LIKHc/qqDJcRR6OmOrnvS','Suttipong','Poonsawat','0639700800','2');
+
+-- PM2.5 DATABASE
+
+CREATE TABLE Province (
+    Province_ID INT PRIMARY KEY,
+    Province_Name VARCHAR(255) NOT NULL
+);
+
+-- สร้างตาราง Station ที่มีสองชุดของละติจูดและลองจิจูด
+CREATE TABLE Station (
+    Station_ID INT AUTO_INCREMENT PRIMARY KEY,
+    Station_Name VARCHAR(255) NOT NULL,
+    Weather_Latitude DECIMAL(10, 6),  -- ละติจูดของสถานีสภาพอากาศ
+    Weather_Longitude DECIMAL(10, 6), -- ลองจิจูดของสถานีสภาพอากาศ
+    Air_Latitude DECIMAL(10, 6),      -- ละติจูดของสถานีคุณภาพอากาศ
+    Air_Longitude DECIMAL(10, 6),     -- ลองจิจูดของสถานีคุณภาพอากาศ
+    Province_ID INT,
+    FOREIGN KEY (Province_ID) REFERENCES Province(Province_ID) -- เชื่อมโยงกับตาราง Province
+);
+
+CREATE TABLE Weather_Air_Quality_Traffic (
+    Weather_ID INT AUTO_INCREMENT PRIMARY KEY,            -- ไอดีที่ไม่ซ้ำสำหรับข้อมูลแต่ละรายการ
+    Station_ID INT,                               -- ไอดีของสถานี (เชื่อมกับ Station)
+    Province_ID INT,                              -- ไอดีของจังหวัด (เชื่อมกับ Province)
+    rainfall DECIMAL(5, 2), 
+    temperature DECIMAL(5, 2),                           -- อุณหภูมิ (Celsius)
+    humidity DECIMAL(5, 2),                       -- ความชื้น (%)
+    wind_speed DECIMAL(5, 2),                     -- ความเร็วลม (m/s)
+    wind_dir DECIMAL(5, 2),                 -- ทิศทางลม (degrees)
+    AQI DECIMAL(5, 2),                            -- AQI (Air Quality Index)
+    PM25 DECIMAL(5, 2),                           -- PM2.5 (µg/m³)
+    PM10 DECIMAL(5, 2),                           -- PM10 (µg/m³)
+    index_car VARCHAR(255),                    -- ข้อมูลการจราจร (เช่น สถานะการจราจร)
+    Weather_Latitude DECIMAL(10, 6),              -- ละติจูดของสถานีสภาพอากาศ
+    Weather_Longitude DECIMAL(10, 6),             -- ลองจิจูดของสถานีสภาพอากาศ
+    Air_Latitude DECIMAL(10, 6),                  -- ละติจูดของสถานีคุณภาพอากาศ
+    Air_Longitude DECIMAL(10, 6),                 -- ลองจิจูดของสถานีคุณภาพอากาศ
+    Timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP, -- เวลาที่บันทึกข้อมูล
+    FOREIGN KEY (Station_ID) REFERENCES Station(Station_ID), -- คีย์ต่างประเทศเชื่อมกับตาราง Station
+    FOREIGN KEY (Province_ID) REFERENCES Province(Province_ID) -- คีย์ต่างประเทศเชื่อมกับตาราง Province
+);
+
+CREATE TABLE predictions (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    Province_ID INT NOT NULL,
+    Weather_ID INT NOT NULL,
+    predicted1day_pm25 FLOAT NOT NULL,
+    predicted2day_pm25 FLOAT NOT NULL,
+    predicted3day_pm25 FLOAT NOT NULL,
+    predicted4day_pm25 FLOAT NOT NULL,
+    predicted5day_pm25 FLOAT NOT NULL,
+    predicted6day_pm25 FLOAT NOT NULL,
+    predicted7day_pm25 FLOAT NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (Province_ID) REFERENCES Province(Province_ID),
+    FOREIGN KEY (Weather_ID) REFERENCES Weather_Air_Quality_Traffic(Weather_ID)
+);
+
+INSERT INTO Province (Province_ID, Province_Name)
+VALUES
+(1, 'กรุงเทพมหานคร'),
+(2, 'กระบี่'),
+(3, 'กาญจนบุรี'),
+(4, 'กาฬสินธุ์'),
+(5, 'กำแพงเพชร'),
+(6, 'ขอนแก่น'),
+(7, 'จันทบุรี'),
+(8, 'ฉะเชิงเทรา'),
+(9, 'ชลบุรี'),
+(10, 'ชัยนาท'),
+(11, 'ชัยภูมิ'),
+(12, 'ชุมพร'),
+(13, 'เชียงราย'),
+(14, 'เชียงใหม่'),
+(15, 'ตรัง'),
+(16, 'ตราด'),
+(17, 'ตาก'),
+(18, 'นครนายก'),
+(19, 'นครปฐม'),
+(20, 'นครพนม'),
+(21, 'นครราชสีมา'),
+(22, 'นครศรีธรรมราช'),
+(23, 'นครสวรรค์'),
+(24, 'นนทบุรี'),
+(25, 'นราธิวาส'),
+(26, 'น่าน'),
+(27, 'บุรีรัมย์'),
+(28, 'ปทุมธานี'),
+(29, 'ประจวบคีรีขันธ์'),
+(30, 'ปราจีนบุรี'),
+(31, 'ปัตตานี'),
+(32, 'พระนครศรีอยุธยา'),
+(33, 'พะเยา'),
+(34, 'พังงา'),
+(35, 'พัทลุง'),
+(36, 'พิจิตร'),
+(37, 'พิษณุโลก'),
+(38, 'เพชรบุรี'),
+(39, 'เพชรบูรณ์'),
+(40, 'แพร่'),
+(41, 'ภูเก็ต'),
+(42, 'มหาสารคาม'),
+(43, 'มุกดาหาร'),
+(44, 'แม่ฮ่องสอน'),
+(45, 'ยโสธร'),
+(46, 'ยะลา'),
+(47, 'ร้อยเอ็ด'),
+(48, 'ระนอง'),
+(49, 'ระยอง'),
+(50, 'ราชบุรี'),
+(51, 'ลพบุรี'),
+(52, 'ลำปาง'),
+(53, 'ลำพูน'),
+(54, 'เลย'),
+(55, 'ศรีสะเกษ'),
+(56, 'สกลนคร'),
+(57, 'สงขลา'),
+(58, 'สตูล'),
+(59, 'สมุทรปราการ'),
+(60, 'สมุทรสงคราม'),
+(61, 'สมุทรสาคร'),
+(62, 'สระแก้ว'),
+(63, 'สระบุรี'),
+(64, 'สิงห์บุรี'),
+(65, 'สุโขทัย'),
+(66, 'สุพรรณบุรี'),
+(67, 'สุราษฎร์ธานี'),
+(68, 'สุรินทร์'),
+(69, 'หนองคาย'),
+(70, 'หนองบัวลำภู'),
+(71, 'อ่างทอง'),
+(72, 'อำนาจเจริญ'),
+(73, 'อุดรธานี'),
+(74, 'อุตรดิตถ์'),
+(75, 'อุทัยธานี'),
+(76, 'อุบลราชธานี'),
+(77, 'บึงกาฬ');
+
