@@ -4,6 +4,7 @@ const bcrypt = require('bcrypt');
 const axios = require('axios');
 const xss = require('xss');
 const validator = require('validator');
+const xml2js = require('xml2js');
 const app = express();
 const loginRateLimiter = require('./Rate_Limiter/LimitTime_Login');
 const GenerateTokens = require('./Jwt_Tokens/Tokens_Generator');
@@ -370,7 +371,7 @@ app.get('/api/get-timestamp-employee', VerifyTokens, async (req, res) => {
   });
 });
 
-//////////////////////////////////AI INFORMATION///////////////////////////////////////
+//////////////////////////////////Predictions INFORMATION///////////////////////////////////////
 
 //API GET Predictions Top 1
 app.get('/api/get-top-predictions-1', async (req, res) => {
@@ -390,6 +391,7 @@ app.get('/api/get-top-predictions-1', async (req, res) => {
   });
 });
 
+//////////////////////////////////Air4thai INFORMATION///////////////////////////////////////
 //API GET Data Air4thai
 app.get('/api/get-air4thai', async (req, res) => {
   try {
@@ -459,8 +461,8 @@ app.post('/api/get-air4thai-station-id', async (req, res) => {
   }
 });
 
-// API Check Distance between 2 points by my location and station
-app.post('/api/set-distance-area', async (req, res) => {
+// API Check Air4thai Distance between 2 points by my location and station
+app.post('/api/set-distance-air4thai-area', async (req, res) => {
   let { mylong, mylat } = req.body;
   mylong = parseFloat(mylong);
   mylat = parseFloat(mylat);
@@ -519,8 +521,125 @@ app.post('/api/set-distance-area', async (req, res) => {
     res.status(500).send({ message: 'An error occurred while fetching data.', status: false });
   }
 });
+//////////////////////////////////Weather INFORMATION///////////////////////////////////////
+//API GET Data Weather
+app.get('/api/get-weather', async (req, res) => {
+  try {
+    const response = await axios.get('https://data.tmd.go.th/api/Weather3Hours/V2/?uid=api&ukey=api12345');
+    if (response.data) {
+      xml2js.parseString(response.data, { trim: true, explicitArray: false }, (err, result) => {
+        if (err) {
+          return res.status(500).send({ message: 'Error parsing XML to JSON', status: false });
+        }
 
+        const filteredResult = {
+          Stations: {
+            Station: result.Weather3Hours.Stations.Station.map(station => {
+              return {
+                WmoStationNumber: station.WmoStationNumber,
+                StationNameThai: station.StationNameThai,
+                StationNameEnglish: station.StationNameEnglish,
+                Province: station.Province,
+                Latitude: station.Latitude,
+                Longitude: station.Longitude,
+                Observation: {
+                  AirTemperature: station.Observation.AirTemperature,
+                  RelativeHumidity: station.Observation.RelativeHumidity,
+                  WindDirection: station.Observation.WindDirection,
+                  WindSpeed: station.Observation.WindSpeed,
+                  Rainfall: station.Observation.Rainfall,
+                }
+              };
+            })
+          }
+        };
+        res.send(filteredResult);
+      });
+    } else {
+      res.status(404).send({ message: 'No data found', status: false });
+    }
+  } catch (error) {
+    console.error(error);
+    res.status(500).send({ message: 'An error occurred while fetching data.', status: false });
+  }
+});
 
+// API Check Weather Distance between 2 points by my location and station
+app.post('/api/set-distance-weather-area', async (req, res) => {
+  let { mylong, mylat } = req.body;
+  mylong = parseFloat(mylong);
+  mylat = parseFloat(mylat);
+
+  if (mylong === undefined || mylat === undefined || isNaN(mylong) || isNaN(mylat)) {
+    return res.status(400).send({ message: 'mylong and mylat should be valid numbers', status: false });
+  }
+
+  try {
+    const response = await axios.get('https://data.tmd.go.th/api/Weather3Hours/V2/?uid=api&ukey=api12345');
+    
+    if (response.data) {
+      xml2js.parseString(response.data, { trim: true, explicitArray: false }, (err, result) => {
+        if (err) {
+          return res.status(500).send({ message: 'Error parsing XML to JSON', status: false });
+        }
+
+        const stations = result.Weather3Hours.Stations.Station;
+
+        let nearestStation = null;
+        let minDistance = Infinity;
+
+        const calculateDistance = (lat1, lon1, lat2, lon2) => {
+          const R = 6371; // Radius of Earth in km
+          const dLat = (lat2 - lat1) * (Math.PI / 180);
+          const dLon = (lon2 - lon1) * (Math.PI / 180);
+          const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+            Math.cos(lat1 * (Math.PI / 180)) * Math.cos(lat2 * (Math.PI / 180)) *
+            Math.sin(dLon / 2) * Math.sin(dLon / 2);
+          const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+          return R * c;
+        };
+
+        stations.forEach(station => {
+          const stationLat = parseFloat(station.Latitude._);
+          const stationLon = parseFloat(station.Longitude._);
+          const distance = calculateDistance(mylat, mylong, stationLat, stationLon);
+
+          if (distance < minDistance) {
+            minDistance = distance;
+            nearestStation = station;
+          }
+        });
+
+        if (nearestStation) {
+          res.send({
+            message: 'Nearest station found',
+            station: {
+              WmoStationNumber: nearestStation.WmoStationNumber,
+              StationNameThai: nearestStation.StationNameThai,
+              StationNameEnglish: nearestStation.StationNameEnglish,
+              Province: nearestStation.Province,
+              Latitude: nearestStation.Latitude,
+              Longitude: nearestStation.Longitude,
+              Distance: minDistance,
+              Observation: {
+                AirTemperature: nearestStation.Observation.AirTemperature,
+                RelativeHumidity: nearestStation.Observation.RelativeHumidity,
+                Rainfall: nearestStation.Observation.Rainfall,
+              }
+            }
+          });
+        } else {
+          res.status(404).send({ message: 'No stations found', status: false });
+        }
+      });
+    } else {
+      res.status(404).send({ message: 'No data found from Weather API', status: false });
+    }
+  } catch (error) {
+    console.error(error);
+    res.status(500).send({ message: 'An error occurred while fetching data.', status: false });
+  }
+});
 
 /////////////////////////////////////////////////////////////////////////
 
