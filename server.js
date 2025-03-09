@@ -373,15 +373,40 @@ app.get('/api/get-timestamp-employee', VerifyTokens, async (req, res) => {
 
 //////////////////////////////////Predictions INFORMATION///////////////////////////////////////
 
-//API GET Predictions Top 1
-app.get('/api/get-top-predictions-1', async (req, res) => {
-  const sql = `SELECT * FROM predictions ORDER BY created_at DESC LIMIT 1`
-  db.query(sql, (err, results) => {
+app.post('/api/get-top-predictions-1', async (req, res) => {
+  let { areaTH, stationType } = req.body;
+
+  if (typeof areaTH !== 'string' || typeof stationType !== 'string') {
+    return res.status(400).send({ message: 'Data should be a string', status: false });
+  }
+
+  if (!areaTH || !stationType) {
+    return res.status(400).send({ message: 'Data is required', status: false });
+  }
+
+  if (stationType === 'BKK') {
+    areaTH = 'กรุงเทพมหานคร';
+  } else {
+    const areaParts = areaTH.split(','); 
+    areaTH = areaParts.pop().trim();
+  }
+
+  const sql = `
+    SELECT pd.*, pv.Province_Name 
+    FROM predictions pd 
+    INNER JOIN province pv ON pv.Province_ID = pd.Province_ID 
+    WHERE pv.Province_Name = ? 
+    ORDER BY pd.created_at DESC 
+    LIMIT 1;
+  `;
+
+  db.query(sql, [areaTH], (err, result) => {
     if (err) {
       return res.status(500).send({ message: 'An error occurred on the server.', status: false });
     }
-    if (results.length > 0) {
-      const PredictionData = results[0];
+
+    if (result.length > 0) {
+      const PredictionData = result[0];
       PredictionData['message'] = "Successfully.";
       PredictionData['status'] = true;
       res.send(PredictionData);
@@ -390,6 +415,8 @@ app.get('/api/get-top-predictions-1', async (req, res) => {
     }
   });
 });
+
+
 
 //////////////////////////////////Air4thai INFORMATION///////////////////////////////////////
 //API GET Data Air4thai
