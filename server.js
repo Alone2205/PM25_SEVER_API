@@ -5,6 +5,7 @@ const axios = require('axios');
 const xss = require('xss');
 const validator = require('validator');
 const xml2js = require('xml2js');
+const { DateFormat } = require('intl'); // ถ้าคุณใช้ intl package
 const app = express();
 const loginRateLimiter = require('./Rate_Limiter/LimitTime_Login');
 const GenerateTokens = require('./Jwt_Tokens/Tokens_Generator');
@@ -372,23 +373,25 @@ app.get('/api/get-timestamp-employee', VerifyTokens, async (req, res) => {
 });
 
 //////////////////////////////////Predictions INFORMATION///////////////////////////////////////
-
+//API GET Data Predictions
 app.post('/api/get-top-predictions-1', async (req, res) => {
-  let { areaTH, stationType } = req.body;
-
-  if (typeof areaTH !== 'string' || typeof stationType !== 'string') {
-    return res.status(400).send({ message: 'Data should be a string', status: false });
+  let { areaTH, areaEN } = req.body;
+  if (!areaTH || typeof areaTH !== 'string' || !areaEN || typeof areaEN !== 'string') {
+    return res.status(400).send({
+      message: 'Both areaTH and areaEN are required and should be strings.',
+      status: false
+    });
   }
 
-  if (!areaTH || !stationType) {
-    return res.status(400).send({ message: 'Data is required', status: false });
-  }
+  const enParts = areaEN.split(',').map(part => part.trim());
+  areaEN = enParts.pop();
 
-  if (stationType === 'BKK') {
+  if (areaEN === 'Bangkok') {
     areaTH = 'กรุงเทพมหานคร';
   } else {
-    const areaParts = areaTH.split(','); 
-    areaTH = areaParts.pop().trim();
+    const areaParts = areaTH.split(',').map(part => part.trim());
+    const areaJParts = areaParts.pop();
+    areaTH = areaJParts.replace(/^จ\.\s*/, '');
   }
 
   const sql = `
@@ -402,21 +405,36 @@ app.post('/api/get-top-predictions-1', async (req, res) => {
 
   db.query(sql, [areaTH], (err, result) => {
     if (err) {
-      return res.status(500).send({ message: 'An error occurred on the server.', status: false });
+      console.error('Database Error:', err);
+      return res.status(500).send({
+        message: 'An internal server error occurred.',
+        status: false
+      });
     }
 
     if (result.length > 0) {
-      const PredictionData = result[0];
-      PredictionData['message'] = "Successfully.";
-      PredictionData['status'] = true;
-      res.send(PredictionData);
+      const createdAt = result[0].created_at;
+      const formattedDate = new Date(createdAt).toLocaleDateString('th-TH', {
+        day: '2-digit',
+        month: 'long',
+        year: 'numeric',
+      });
+
+      const predictionData = {
+        ...result[0],
+        created_at: formattedDate,
+        message: 'Successfully retrieved data.',
+        status: true
+      };
+      res.send(predictionData);
     } else {
-      res.status(404).send({ message: "Data not found.", status: false });
+      res.status(404).send({
+        message: 'No prediction data found for the specified area.',
+        status: false
+      });
     }
   });
 });
-
-
 
 //////////////////////////////////Air4thai INFORMATION///////////////////////////////////////
 //API GET Data Air4thai
@@ -548,6 +566,7 @@ app.post('/api/set-distance-air4thai-area', async (req, res) => {
     res.status(500).send({ message: 'An error occurred while fetching data.', status: false });
   }
 });
+
 //////////////////////////////////Weather INFORMATION///////////////////////////////////////
 //API GET Data Weather
 app.get('/api/get-weather', async (req, res) => {
@@ -603,7 +622,7 @@ app.post('/api/set-distance-weather-area', async (req, res) => {
 
   try {
     const response = await axios.get('https://data.tmd.go.th/api/Weather3Hours/V2/?uid=api&ukey=api12345');
-    
+
     if (response.data) {
       xml2js.parseString(response.data, { trim: true, explicitArray: false }, (err, result) => {
         if (err) {
@@ -616,7 +635,7 @@ app.post('/api/set-distance-weather-area', async (req, res) => {
         let minDistance = Infinity;
 
         const calculateDistance = (lat1, lon1, lat2, lon2) => {
-          const R = 6371; // Radius of Earth in km
+          const R = 6371;
           const dLat = (lat2 - lat1) * (Math.PI / 180);
           const dLon = (lon2 - lon1) * (Math.PI / 180);
           const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
